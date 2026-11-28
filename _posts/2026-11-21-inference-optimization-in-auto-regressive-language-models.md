@@ -25,13 +25,13 @@ Now, that we understand these two terms, it's important to understand why we nee
 
 > auto-regressive llm is one where model generates one token at a time, using it's own previously generated tokens as context. Diffusion llm is an alternate architecture.
 
-![Stages of inference for the input ](image/2026-11-21-inference-optimization-in-auto-regressive-language-models/inference-flow.png)
+![Stages of inference for the input ](/blogs/images/inference-flow.png)
 
 ### **1. Tokenization:**
 
 It splits a text into tokens. Tokens are equivalent to words of a sentence. Then, the tokenizer maps each token to an Integer ID. In later phases, the computation happens on these numbers. In the example below, each word of the sentence is a token. The word "inference" is formed of two tokens, "infer" and "ence". Each token has it's unique number.
 
-<img src="image/2026-11-21-inference-optimization-in-auto-regressive-language-models/stage-1-tokenization.png" alt="Tokenization of the input What is inference?" width="408">
+<img src="/blogs/images/stage-1-tokenization.png" alt="Tokenization of the input What is inference?" width="408">
 
 ### **2. Prefill and Build KV cache:**
 
@@ -49,19 +49,19 @@ During inference, we need to calculate the attention scores of each token with e
 
 Most of the inference optimization techniques, are based on KV cache.
 
-<img src="image/2026-11-21-inference-optimization-in-auto-regressive-language-models/stage-2-prefill.png" alt="Prefill builds the K and V matrices of the KV cache" width="408">
+<img src="/blogs/images/stage-2-prefill.png" alt="Prefill builds the K and V matrices of the KV cache" width="408">
 
 ### 3.Decode:
 
 Decode is the process of creating the output tokens. During this, every single output token is appended to the earlier prefill sequence. Decode is completed either when context limit is hit, or when and end of sequence operator is encountered. Usually <eos\> character is used.
 
-<img src="image/2026-11-21-inference-optimization-in-auto-regressive-language-models/stage-3-decode.png" alt="Decode generates one token per step until the end-of-sequence token" width="408">
+<img src="/blogs/images/stage-3-decode.png" alt="Decode generates one token per step until the end-of-sequence token" width="408">
 
 ### 4. Detokenization
 
 This is the conversion of generated sequence of numbers into actual word, so it's readable by the human.
 
-<img src="image/2026-11-21-inference-optimization-in-auto-regressive-language-models/stage-4-detokenization.png" alt="Detokenization joins the decoded tokens into text" width="408">
+<img src="/blogs/images/stage-4-detokenization.png" alt="Detokenization joins the decoded tokens into text" width="408">
 
 ## C. Why we need inference optimization 
 Model weights are stored in the GPU. This doesn't scale with the number of requests and is easy to estimate. But it scales with the size of the model. A model with more parameters is generally better, so higher spec model is more desirable. i.e for eg, a Model with 27B model paramters is more desirable over 14B parameters. 
