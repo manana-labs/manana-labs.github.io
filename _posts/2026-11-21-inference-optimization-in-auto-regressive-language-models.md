@@ -177,13 +177,13 @@ While continuous batching improves how multiple requests are handled, the actual
 This freed up space to allow ~108k tokens. 
 
 We then ran 5 agents together. The speed per task decreased to 18 tok/s each. But, the combined decode throughput increased to ~91 tok/s. 
-In this test, prefill is done one request at a time, as all 5 requests were sent exactly at the same time. But in practise, there's usually some delay between requests, due to which prefix cache is used. 
+In this test, prefill is done one request at a time, as all 5 requests were sent exactly at the same time. But in practice, there's usually some delay between requests, due to which prefix cache is used. 
 
 
 --- 
 
 Every technique has it's tradeoff. It's important to measure each one against your requirements, rather than relying numbers on paper. 
 
-Similarly, in practise, only one technique is not enough. They're usually used in a combination. There are also many more techniques than what we've discussed above. 
+Similarly, in practice, only one technique is not enough. They're usually used in a combination. There are also many more techniques than what we've discussed above. 
 
 Thanks for reading it thus far. 
