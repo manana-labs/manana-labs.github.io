@@ -10,61 +10,59 @@ For a more inclusive read of this blog, we will refresh some concepts that will 
 ## A. Fundamentals
 
 **Training**:
-It is the process of teaching a model patterns through large datasets by adjusting it's parameters. During this process a model learns language patterns, facts, reasoning etc. It has different stages like Data Preparation, Pre-training, Supervised Fine Tuning, Post-Training (Like RL).
+It is the process of teaching a model patterns through large datasets by adjusting its parameters. During this process a model learns language patterns, facts, reasoning etc. It has different stages like Data Preparation, Pre-training, Supervised Fine Tuning, Post-Training (Like RL).
 
-This is typically episodic and computationally heavy.
+Training is computationally heavy.
 
 **Inference:**
-It is the process of using the fixed weights during training on live/new inputs. For eg, us using ChatGPT is performing inference on an OpenAI model. It runs continuously, on demand. It prioritizes low latency, and should scale with user traffic.
+It is the process of using the fixed weights during training on live/new inputs. For example, using ChatGPT is performing inference on an OpenAI model. Inference happens on every user request, traffic can vary. Ensuring low latency for every user is challenging.
 
 ---
 
-Now, that we understand these two terms, it's important to understand why we need inference optimization in LLMs. For this to sink in, we need to realize what happens during inference.
+Now that we understand these two terms, it's important to understand why we need inference optimization in LLMs. First, some preliminaries:
 
 ## B. Inference in auto-regressive LLMs consists of following stages:
 
-> auto-regressive llm is one where model generates one token at a time, using it's own previously generated tokens as context. Diffusion llm is an alternate architecture.
+> An auto-regressive llm generates one token at a time, using its own previously generated tokens as context. 
 
 ![Stages of inference for the input ](/blogs/images/inference-flow.png)
 
 ### **1. Tokenization:**
 
-It splits a text into tokens. Tokens are equivalent to words of a sentence. Then, the tokenizer maps each token to an Integer ID. In later phases, the computation happens on these numbers. In the example below, each word of the sentence is a token. The word "inference" is formed of two tokens, "infer" and "ence". Each token has it's unique number.
+It splits a text into tokens. Tokens are equivalent to words in a sentence. Then, the tokenizer maps each token to an integer ID. In later phases, the computation happens on these numbers. In the example below, each word of the sentence is a token. The word "inference" is formed of two tokens, "infer" and "ence". Each token is associated with a unique number.
 
 <img src="/blogs/images/stage-1-tokenization.png" alt="Tokenization of the input What is inference?" width="408">
 
 ### **2. Prefill and Build KV cache:**
 
-Prefill is the stage after tokenization. Usually there's a scheduler which allows server to receive a tokenized request, then, KV cache is allocated which is enqueued for the prefill batch.
+Prefill is the stage after tokenization. Usually a scheduler allows the server to receive a tokenized request, which is followed by allocating a KV cache.
 
-> If you've used these llms via api, this step happens between ( you sending an api request and before llm creating it's first output token).
+> If you've used these llms via an API, this step happens between you sending an api request and before the LLM creating its first output token.
 >
-> In such case, the KV cache stores system prompt + user prompt by the end of prefill stage.
-
-When prefill is performed, KV cache is created.
+> In such case, the KV cache stores system prompt + user prompt by the end of the prefill stage.
 
 **What's a KV cache and why do we need it?**
 
-During inference, we need to calculate the attention scores of each token with every other token. Since, this is compute heavy operation, we can store results of one calculation in cache and re-use it every time we need it again. The re-use happens quite often.
+During inference, we need to calculate the attention scores of each token with every other token. Since, this is a computionally intensive operation, we can store results of one calculation in a cache and re-use it every time we need it again.
 
-Most of the inference optimization techniques, are based on KV cache.
+Most of the inference optimization techniques are based on optimizing the KV cache.
 
 <img src="/blogs/images/stage-2-prefill.png" alt="Prefill builds the K and V matrices of the KV cache" width="408">
 
 ### 3.Decode:
 
-Decode is the process of creating the output tokens. During this, every single output token is appended to the earlier prefill sequence. Decode is completed either when context limit is hit, or when and end of sequence operator is encountered. Usually <eos\> character is used.
+Decoding is the process of creating the output tokens. During this, every single output token is appended to the earlier prefill sequence. Decode is completed either when the context limit is hit, or when an end of sequence operator(denoted by the <eos> token) is encountered. 
 
 <img src="/blogs/images/stage-3-decode.png" alt="Decode generates one token per step until the end-of-sequence token" width="408">
 
 ### 4. Detokenization
 
-This is the conversion of generated sequence of numbers into actual word, so it's readable by the human.
+This is the conversion of the generated sequence of numbers into human readable words.
 
-<img src="/blogs/images/stage-4-detokenization.png" alt="Detokenization joins the decoded tokens into text" width="408">
+<img src="/blogs/images/stage-4-detokenization.png" alt="Detokenization looks up each generated token ID in the vocabulary and joins the tokens into text" width="408">
 
 ## C. Why we need inference optimization 
-Model weights are stored in the GPU. This doesn't scale with the number of requests and is easy to estimate. But it scales with the size of the model. A model with more parameters is generally better, so higher spec model is more desirable. i.e for eg, a Model with 27B model paramters is more desirable over 14B parameters. 
+Model weights are stored in the GPU. Amount of GPU memory required to store weights is fixed. A model with more parameters is generally better, so a higher spec model is more desirable. i.e for eg, a Model with 27B model parameters is more desirable over 14B parameters. 
 Another thing that competes for the GPU memory is the KV cache, which is harder to estimate.
 
 During auto-regressive generation, each new token needs the keys and values of all previous tokens. Instead of re-computing them at every step, the serving engine stores them in the KV cache. With increasing sequence length, the amount of GPU memory required increases. Now, all concurrent requests will also use the same GPU memory. With the above context, hopefully you can now get a sense for how quickly the GPU memory gets consumed. 
