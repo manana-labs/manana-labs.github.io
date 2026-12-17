@@ -3,85 +3,34 @@ title: "Inference Optimization in Auto-Regressive Language Models"
 date: 2026-11-21
 author: Balaram
 ---
-In this blog, We will discuss about how inference in LLM works, inference optimization techniques and how we used some of these to increase throughput and number of concurrent requests.
+In this blog, we'll try to recreate chatgpt while hosting an open source model on our server. We need a GPU to serve this model. 
 
-For a more inclusive read of this blog, we will refresh some concepts that will appear more often throughout this writeup.
+We've used Qwen3.8-27B on an L4 GPU with 24 GB Vram. 
 
-## A. Fundamentals
+If you want a brief background on the terminology, see [Appendix](#appendix)
 
-**Training**:
-It is the process of teaching a model patterns through large datasets by adjusting its parameters. During this process a model learns language patterns, facts, reasoning etc. It has different stages like Data Preparation, Pre-training, Supervised Fine Tuning, Post-Training (Like RL).
+It's generally desirable to have the higher parameter model (as more parameters mean higher intelligence), but since there are memory constraints we apply different optimization techniques to ensure, the model we serve is usable by the users. 
 
-Training is computationally heavy.
+## Memory Utilization
+The GPU that we use to serve our model needs to host both the model weights and KV cache. While, model weights are fixed, KV cache varies as it's the working memory for the model. 
 
-**Inference:**
-It is the process of using the fixed weights during training on live/new inputs. For example, using ChatGPT is performing inference on an OpenAI model. Inference happens on every user request, traffic can vary. Ensuring low latency for every user is challenging.
-
----
-
-Now that we understand these two terms, it's important to understand why we need inference optimization in LLMs. First, some preliminaries:
-
-## B. Inference in auto-regressive LLMs consists of following stages:
-
-> An auto-regressive llm generates one token at a time, using its own previously generated tokens as context. 
-
-![Stages of inference for the input ](/blogs/images/inference-flow.png)
-
-### **1. Tokenization:**
-
-It splits a text into tokens. Tokens are equivalent to words in a sentence. Then, the tokenizer maps each token to an integer ID. In later phases, the computation happens on these numbers. In the example below, each word of the sentence is a token. The word "inference" is formed of two tokens, "infer" and "ence". Each token is associated with a unique number.
-
-<img src="/blogs/images/stage-1-tokenization.png" alt="Tokenization of the input What is inference?" width="408">
-
-### **2. Prefill and Build KV cache:**
-
-Prefill is the stage after tokenization. Usually a scheduler allows the server to receive a tokenized request, which is followed by allocating a KV cache.
-
-> If you've used these llms via an API, this step happens between you sending an api request and before the LLM creating its first output token.
->
-> In such case, the KV cache stores system prompt + user prompt by the end of the prefill stage.
-
-**What's a KV cache and why do we need it?**
-
-During inference, we need to calculate the attention scores of each token with every other token. Since, this is a computionally intensive operation, we can store results of one calculation in a cache and re-use it every time we need it again.
-
-Most of the inference optimization techniques are based on optimizing the KV cache.
-
-<img src="/blogs/images/stage-2-prefill.png" alt="Prefill builds the K and V matrices of the KV cache" width="408">
-
-### 3.Decode:
-
-Decoding is the process of creating the output tokens. During this, every single output token is appended to the earlier prefill sequence. Decode is completed either when the context limit is hit, or when an end of sequence operator(denoted by the <eos></eos> token) is encountered.
-
-<img src="/blogs/images/stage-3-decode.png" alt="Decode generates one token per step until the end-of-sequence token" width="408">
-
-### 4. Detokenization
-
-This is the conversion of the generated sequence of numbers into human readable words.
-
-<img src="/blogs/images/stage-4-detokenization.png" alt="Detokenization looks up each generated token ID in the vocabulary and joins the tokens into text" width="408">
-
-## C. Why we need inference optimization
-
-Model weights are stored in the GPU. Amount of GPU memory required to store weights is fixed. A model with more parameters is generally better, so a higher spec model is more desirable. i.e for eg, a Model with 27B model parameters is more desirable over 14B parameters.
-Another thing that competes for the GPU memory is the KV cache, which is harder to estimate.
-
-During auto-regressive generation, each new token needs the keys and values of all previous tokens. Instead of re-computing them at every step, the serving engine stores them in the KV cache. With increasing sequence length, the amount of GPU memory required increases. Now, all concurrent requests will also use the same GPU memory.
+During auto-regressive generation, each new token needs the keys and values of all previous tokens. Instead of re-computing them at every step, the serving engine stores them in the KV cache. With increasing sequence length, the amount of GPU memory required increases. All concurrent requests need to store K,V and hence use the same GPU memory.
 
 **How GPU memory gets consumed:**
-To get a sense of how GPU memory gets used up, we can summarize it with this rough formula:
+
+We can use this rough formula to understand how GPU memory gets utilized: 
 
 ```Python
-memory = model_weights + kv_cache(input_tokens, output_tokens, concurrent_users) + overhead
+memory = model_weights + kv_cache(input_tokens, output_tokens, concurrent_requests) + overhead
 ```
 
 a: `model_weights` is fixed. A 27B parameter model in full precision(BF16) takes about 54GB. Whether it's used by 1 user or 100 users.
 
 b: `overhead`: It's roughly fixed. It covers serving framework, CUDA buffers and temporary memory used during computation.
 
-c: `kv_cache`: It itself is a function of different inputs. So, let's understand how KV cache scales.
+c: `kv_cache`: It is a function of input_tokens, output_tokens and concurrent requests. So, let's understand how KV cache grows.
 
-The KV cache grows with input tokens, output tokens and concurrent users. Assuming, each token takes ~256KB of storage, the table below shows, how cache grows with these inputs.
+Assuming, each token takes ~256KB [*](#c-kv-cache-memory-estimation) of storage in the cache, the table below shows, how cache grows with these inputs.
 
 | Scenario        | Input tokens | Output tokens | Users | Total tokens | KV cache (total × 256 KB) |
 | --------------- | ------------ | ------------- | ----- | ------------ | -------------------------- |
@@ -90,20 +39,15 @@ The KV cache grows with input tokens, output tokens and concurrent users. Assumi
 | Coding agent    | 20,000       | 2,000         | 1     | 22,000       | ~5.6 GB                    |
 | Five agents     | 20,000       | 2,000         | 5     | 110,000      | ~28 GB                     |
 
-### Goals of memory optimization
+Each row in the table, reflects a scenario and total token usage for task. While, writing short paragraphs don't require much working memory, running coding agents need a lot more. 
 
-While, reducing memory footprint is one of the most important goals of inference optimization, this is not the only one, some are:
+---
 
-1. **Reduce Memory Footprint:** Fit larger models or more concurrent requests on given hardware.
-2. **Increase throughput:** Generate more tokens or serve more requests per second.
-3. **Reduce Latency:** Get the first token faster and get output quickly.
-4. **Reduce Inference Cost:** Achieve the same workload with fewer or cheaper resources.
-5. **Improve Scalability:** Handle increasing concurrenet traffic without degrading service quality.
+Based on the table above, we can see that, it's not possible to use self-hosted model of our choice. The model is 54GB in full size. And, for a single agent we require ~5.6 GB of VRAM. On a 24GB GPU, even the model doesn't fit, working memory is a secondary problem. 
 
-After being aware of these goals, we can ponder with a few questions. And in an ideal world, during this proceses of finding answers, we would end up discovering novel optimization techniques. But since we don't live in an ideal world and most of these have already been figured out, let's think about these questions and then, look at some widely used techniques.
+To make our chatgpt usable, we also require low latency, high throughput and high concurrency. 
 
-Questions:
-
+Our problems so far can be reflected through these questions: 
 1. Can we run the same model using less memory and cheaper hardware without compromising output quality?
 2. If multiple users send requests with the same system prompt or shared context, can we avoid processing that repeated content?
 3. Can we generate multiple tokens at once instead of generating them one by one?
@@ -112,7 +56,7 @@ Questions:
 
 ## D. Inference Optimization
 
-In this part, we'll try to answer above questions. Each question motivates one of the optimization techniques discussed below in order. We'll also talk about how we implemented each of those techniques and how it improved performance in our case.
+In this part, we'll try to answer above questions. The same order can be considered, when hosting a different model. Each question motivates one of the optimization techniques discussed below in order. We'll also talk about how we implemented each of those techniques and how it improved performance in our case.
 
 Our setup was: Qwen-3.8 27B model in L4 GPU (24GB vRAM). vLLM was the inference framework in use.
 
@@ -127,16 +71,18 @@ In modern LLMs, weights are usually stored in 16-bit floating point numbers (FP1
 Quantization affects us twice.
 
 1. When each parameter requires less space, a larger model can fit in a smaller GPU. This applies to both model weight and KV cache.
-2. Decode is limited by how fast the GPU can read weights from memory for eveery token. So, fewer bytes to read per weight means faster generation.
+2. Decode is limited by how fast the GPU can read weights from memory for every token. So, fewer bytes to read per weight means faster generation.
 
 At 8-bit, quality loss is small, At 4-bit, quantization methods like(GPTQ or AWQ) keep most of the quality. But de-gradation is expected, specially on harder reasoning tasks.
 
 For eg:
 A 27B paramter model requires 54GB in FP16, 27GB in INT8 and 13.5GB in INT4 quantization.
 
-We ended up using `RedHatAI/Qwen3.8-27B-INT4` model from [RedHatAI](https://huggingface.co/RedHatAI/Qwen3.8-27B-INT4). Official BF16 was 54 GB and FP8 was 28GB which didn't fit in our GPU. KV cache was stored in FP8. vLLM also allows storing kV cache in a different dtype than model weight.
+We ended up using `RedHatAI/Qwen3.8-27B-INT4` model from [RedHatAI](https://huggingface.co/RedHatAI/Qwen3.8-27B-INT4). Official BF16 was 54 GB and FP8 was 28GB which didn't fit in our GPU.
 
-Since, there wasn't a good multi-modal LLM fitting our requirements, we stuck with INT4 quantization of the same model. However, such aggressive quantization should only be carried out accompanied by an eval set.
+With this, we had `24GB - 13.5GB = 10.5GB` available for KV cache. This means, we could now fit, upto 1 coding agent request with `10.5GB - 5.6 GB = 4.9GB` available. Little less to fit 2 requests.
+
+> Since, there wasn't a good multi-modal LLM fitting our requirements, we stuck with INT4 quantization of the same model. However, such aggressive quantization should only be carried out accompanied by an eval set.
 
 ### 2. Prefix Caching
 
@@ -213,3 +159,85 @@ Every technique has it's tradeoff. It's important to measure each one against yo
 Similarly, in practice, only one technique is not enough. They're usually used in a combination. There are also many more techniques than what we've discussed above.
 
 Thanks for reading it thus far.
+
+
+
+
+## Appendix
+
+## A. Fundamentals
+
+**Training**:
+It is the process of teaching a model patterns through large datasets by adjusting its parameters. During this process a model learns language patterns, facts, reasoning etc. It has different stages like Data Preparation, Pre-training, Supervised Fine Tuning, Post-Training (Like RL).
+
+Training is computationally heavy.
+
+**Inference:**
+It is the process of using the fixed weights during training on live/new inputs. For example, using ChatGPT is performing inference on an OpenAI model. Inference happens on every user request, traffic can vary. Ensuring low latency for every user is challenging.
+
+---
+
+Now that we understand these two terms, it's important to understand why we need inference optimization in LLMs. First, some preliminaries:
+
+## B. Inference in auto-regressive LLMs consists of following stages:
+
+> An auto-regressive llm generates one token at a time, using its own previously generated tokens as context. 
+
+![Stages of inference for the input ](/blogs/images/inference-flow.png)
+
+### **1. Tokenization:**
+
+It splits a text into tokens. Tokens are equivalent to words in a sentence. Then, the tokenizer maps each token to an integer ID. In later phases, the computation happens on these numbers. In the example below, each word of the sentence is a token. The word "inference" is formed of two tokens, "infer" and "ence". Each token is associated with a unique number.
+
+<img src="/blogs/images/stage-1-tokenization.png" alt="Tokenization of the input What is inference?" width="408">
+
+### **2. Prefill and Build KV cache:**
+
+Prefill is the stage after tokenization. Usually a scheduler allows the server to receive a tokenized request, which is followed by allocating a KV cache.
+
+> If you've used these llms via an API, this step happens between you sending an api request and before the LLM creating its first output token.
+>
+> In such case, the KV cache stores system prompt + user prompt by the end of the prefill stage.
+
+**What's a KV cache and why do we need it?**
+
+During inference, we need to calculate the attention scores of each token with every other token. Since, this is a computionally intensive operation, we can store results of one calculation in a cache and re-use it every time we need it again.
+
+Most of the inference optimization techniques are based on optimizing the KV cache.
+
+<img src="/blogs/images/stage-2-prefill.png" alt="Prefill builds the K and V matrices of the KV cache" width="408">
+
+### 3.Decode:
+
+Decoding is the process of creating the output tokens. During this, every single output token is appended to the earlier prefill sequence. Decode is completed either when the context limit is hit, or when an end of sequence operator(denoted by the <eos></eos> token) is encountered.
+
+<img src="/blogs/images/stage-3-decode.png" alt="Decode generates one token per step until the end-of-sequence token" width="408">
+
+### 4. Detokenization
+
+This is the conversion of the generated sequence of numbers into human readable words.
+
+<img src="/blogs/images/stage-4-detokenization.png" alt="Detokenization looks up each generated token ID in the vocabulary and joins the tokens into text" width="408">
+
+
+## C. KV Cache Memory Estimation
+
+We've used an approximation of ~256KB based on the following formula. 
+
+For standard full-attention Transformers, KV cache memory per token can be estimated as:
+
+$$
+\text{KV}_{\text{bytes/token}} = 2 \times L \times H_{kv} \times D_h \times B
+$$
+
+Where:
+- $L$: Number of attention layers
+- $H_{kv}$: Number of Key/Value heads
+- $D_h$: Dimension of each attention head
+- $B$: Bytes per cache element
+
+The factor of 2 accounts for both Keys and Values.
+
+This is model-dependent. The 256 KiB/token figure used in this article is an illustrative estimate, not a universal constant.
+
+Reference: [PagedAttention (Kwon et al., 2023)](https://arxiv.org/abs/2309.06180).
