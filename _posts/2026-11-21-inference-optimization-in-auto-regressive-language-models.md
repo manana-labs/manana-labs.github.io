@@ -7,14 +7,12 @@ In this blog, we'll try to recreate ChatGPT by hosting an open-source model on o
 
 We've used Qwen3.8-27B on an L4 GPU with 24 GB VRAM.
 
-If you want a brief background on the terminology, see [Appendix](#appendix).
-
 A model with more parameters is generally more intelligent, so we'd like to serve the largest one possible. But memory is limited, so we apply different optimization techniques to keep the model we serve usable.
 
 ## Memory Utilization
 The GPU that we use to serve our model needs to host both the model weights and KV cache. While model weights are fixed, KV cache varies as it's the working memory for the model. 
 
-During auto-regressive generation, each new token needs the keys and values of all previous tokens. Instead of re-computing them at every step, the serving engine stores them in the KV cache. With increasing sequence length, the amount of GPU memory required increases. All concurrent requests need to store K, V and hence use the same GPU memory.
+During auto-regressive generation, each new token needs the keys and values of all previous tokens. Instead of re-computing them at every step, the serving engine stores them in the KV cache. With increasing sequence length, the amount of GPU memory required increases. All concurrent requests need to store K, V and hence use the same GPU memory. If you want a brief background on the terminology, see the [Appendix](#appendix).
 
 <div class="tip" markdown="1">
 <p class="tip-title">Why?</p>
