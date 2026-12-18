@@ -44,9 +44,17 @@
       color: #555;
       font-size: 0.88rem;
     }
+    body.blog { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+    .blog-list a { overflow-wrap: break-word; }
+    @media (max-width: 600px) {
+      body.blog { padding: 1rem 0.5rem; }
+      body.blog header h1 { font-size: 1.7rem; }
+      body.blog section { padding: 1rem; border-radius: 10px; }
+      .blog-list li { padding: 0.75rem 0; }
+    }
   </style>
 </head>
-<body>
+<body class="blog">
   <div class="container">
     <header>
       <h1><a href="/" style="color:#162a31; text-decoration:none;">Manana Labs</a></h1>
