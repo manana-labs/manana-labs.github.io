@@ -156,9 +156,7 @@ In this test, prefill is done one request at a time, as all 5 requests were sent
 
 Every technique has its trade-offs. It's important to measure each one against your requirements, rather than relying on numbers on paper.
 
-Similarly, in practice, one technique is not enough. They're usually used in combination. There are also many more techniques than what we've discussed above.
-
-Thanks for reading this far.
+Similarly, in practice, one technique is not enough. They're usually used in combination. There are also many more techniques than what we've discussed above, such as PagedAttention, FlashAttention, chunked prefill, tensor parallelism, KV cache quantization and prefill-decode disaggregation.
 
 
 
