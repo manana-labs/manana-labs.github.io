@@ -236,7 +236,10 @@ We've used an approximation of ~256 KB based on the following formula.
 For standard full-attention Transformers, KV cache memory per token can be estimated as:
 
 $$
-\text{KV}_{\text{bytes/token}} = 2 \times L \times H_{kv} \times D_h \times B
+\begin{aligned}
+\text{KV}_{\text{bytes/token}} &= 2 \times L \times H_{kv} \\
+&\quad \times D_h \times B
+\end{aligned}
 $$
 
 Where:
