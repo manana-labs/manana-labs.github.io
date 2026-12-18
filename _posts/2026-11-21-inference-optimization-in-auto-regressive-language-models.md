@@ -27,7 +27,7 @@ A token's query is used only once, at the step when that token is being processe
 
 We can use this rough formula to understand how GPU memory gets utilized: 
 
-```Python
+```python
 memory = model_weights + kv_cache(input_tokens, output_tokens, concurrent_requests) + overhead
 ```
 
