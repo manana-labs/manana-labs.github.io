@@ -3,13 +3,13 @@ title: "Inference Optimization in Auto-Regressive Language Models"
 date: 2026-11-21
 author: Balaram, Shashank
 ---
-In this blog, we'll try to recreate ChatGPT while hosting an open-source model on our server. We need a GPU to serve this model.
+In this blog, we'll try to recreate ChatGPT by hosting an open-source model on our own server. We need a GPU to serve this model.
 
 We've used Qwen3.8-27B on an L4 GPU with 24 GB VRAM.
 
 If you want a brief background on the terminology, see [Appendix](#appendix).
 
-It's generally desirable to have the higher-parameter model (as more parameters mean higher intelligence), but since there are memory constraints we apply different optimization techniques to ensure the model we serve is usable by the users.
+A model with more parameters is generally more intelligent, so we'd like to serve the largest one possible. But memory is limited, so we apply different optimization techniques to keep the model we serve usable.
 
 ## Memory Utilization
 The GPU that we use to serve our model needs to host both the model weights and KV cache. While model weights are fixed, KV cache varies as it's the working memory for the model. 
@@ -51,11 +51,11 @@ Each row in the table reflects a scenario and the total token usage for a task. 
 
 ---
 
-Based on the table above, we can see that it's not possible to use the self-hosted model of our choice. The model is 54 GB in full size. And for a single agent we require ~5.6 GB of VRAM. On a 24 GB GPU, where even the model doesn't fit, working memory is a secondary problem. 
+Based on the table above, we can see that we can't serve the model of our choice as is. The model alone is 54 GB at full precision. And for a single agent we require ~5.6 GB of VRAM. On a 24 GB GPU, where even the model doesn't fit, working memory is a secondary problem. 
 
 To make our ChatGPT usable, we also require low latency, high throughput and high concurrency.
 
-Our problems so far can be reflected through these questions:
+These problems lead us to the following questions:
 1. Can we run the same model using less memory and cheaper hardware without compromising output quality?
 2. If multiple users send requests with the same system prompt or shared context, can we avoid processing that repeated content?
 3. Can we generate multiple tokens at once instead of generating them one by one?
@@ -64,7 +64,7 @@ Our problems so far can be reflected through these questions:
 
 ## Inference Optimization
 
-In this part, we'll try to answer the above questions. The same order can be followed when hosting a different model. Each question motivates one of the optimization techniques discussed below in order. We'll also talk about how we implemented each of those techniques and how it improved performance in our case.
+In this part, we'll try to answer the above questions. You can follow the same order when hosting a different model. Each question motivates one of the techniques below, in the same order. We'll also talk about how we implemented each of those techniques and how it improved performance in our case.
 
 Our setup was: Qwen3.8-27B on an L4 GPU (24 GB VRAM). vLLM was the inference framework in use.
 
@@ -76,7 +76,7 @@ Our setup was: Qwen3.8-27B on an L4 GPU (24 GB VRAM). vLLM was the inference fra
 
 In modern LLMs, weights are usually stored in 16-bit floating-point precision (FP16 or BF16). This takes a lot of storage. We can reduce the precision of each weight to 8-bit (INT8) or 4-bit (INT4) numbers. This significantly reduces the memory requirement and can help improve inference speed.
 
-Quantization affects us twice.
+Quantization helps us in two ways.
 
 1. When each parameter requires less space, a larger model can fit in a smaller GPU. This applies to both model weights and KV cache.
 2. Decode is limited by how fast the GPU can read weights from memory for every token. So, fewer bytes to read per weight means faster generation.
@@ -98,7 +98,7 @@ With this, we had `24 GB - 13.5 GB = 10.5 GB` available for KV cache. This means
 >
 > Yes.
 
-During the prefill stage, the model computes the keys and values for the input tokens and stores them in KV cache. If two requests start with the same prefix, we can reuse the same values, because each token only attends to tokens before it. So, the longest prefix that has already been computed becomes free for a different request, and only the remaining part of the request has to be prefilled. This reduces redundant computation, improves time-to-first-token (TTFT) and saves compute resources.
+During the prefill stage, the model computes the keys and values for the input tokens and stores them in KV cache. If two requests start with the same prefix, we can reuse the same values, because each token only attends to tokens before it. So, the longest prefix that has already been computed comes for free for a different request, and only the remaining part of the request has to be prefilled. This reduces redundant computation, improves time-to-first-token (TTFT) and saves compute resources.
 
 Inference frameworks like vLLM expose different tunable configs, such as whether to turn on prefix caching, what block size to use, which algorithm to use for hashing, and which algorithm to use for invalidating the cache.
 
@@ -120,7 +120,7 @@ The main model may agree with "blue" and "today" but disagree with "outside". In
 
 The model we were using ships with an MTP head. There was a bug in vLLM itself that resulted in each prediction head loading `embed_tokens` and `lm_head`, which stay unused; this was resulting in OOM. We fixed it on a fork of ours. (The contributors are already working on its [fix](https://github.com/vllm-project/vllm/pull/54201) to main.)
 
-MTP competes for GPU space too, so available space for context size decreases. In our experiments, we saw no significant gain in decode speed, as acceptance of tokens by the draft decreased significantly when using higher MTP. Based on these results, we opted to go with MTP-1, which is 44% faster than without MTP.
+MTP competes for GPU space too, so less space is left for context. In our experiments, we saw no significant gain in decode speed, as acceptance of tokens by the draft decreased significantly when using higher MTP. Based on these results, we opted to go with MTP-1, which is 44% faster than without MTP.
 
 | MTP depth | Decode speed | Draft acceptance | Context that fits |
 | --------- | ------------ | ---------------- | ----------------- |
@@ -179,7 +179,7 @@ It is the process of teaching a model patterns through large datasets by adjusti
 Training is computationally heavy.
 
 **Inference:**
-It is the process of using the fixed weights from training on live/new inputs. For example, using ChatGPT is performing inference on an OpenAI model. Inference happens on every user request, and traffic can vary. Ensuring low latency for every user is challenging.
+It is the process of running a trained model, with its weights fixed, on live/new inputs. For example, using ChatGPT is performing inference on an OpenAI model. Inference happens on every user request, and traffic can vary. Ensuring low latency for every user is challenging.
 
 ---
 
@@ -193,13 +193,13 @@ Now that we understand these two terms, it's important to understand why we need
 
 ### **1. Tokenization:**
 
-It splits text into tokens. Tokens are equivalent to words in a sentence. Then, the tokenizer maps each token to an integer ID. In later phases, the computation happens on these numbers. In the example below, each word of the sentence is a token. The word "inference" is formed of two tokens, "infer" and "ence". Each token is associated with a unique number.
+It splits text into tokens. Tokens are equivalent to words in a sentence. Then, the tokenizer maps each token to an integer ID. In later phases, the computation happens on these numbers. In the example below, each word of the sentence is a token, except "inference", which is split into two tokens, "infer" and "ence". Each token is associated with a unique number.
 
 <img src="/blogs/images/stage-1-tokenization.png" alt="Tokenization of the input What is inference?" width="408">
 
 ### **2. Prefill and Build KV cache:**
 
-Prefill is the stage after tokenization. Usually a scheduler allows the server to receive a tokenized request, which is followed by allocating a KV cache.
+Prefill is the stage after tokenization. Once the scheduler receives a tokenized request, the server allocates a KV cache for it.
 
 > If you've used these LLMs via an API, this step happens between you sending an API request and the LLM creating its first output token.
 >
@@ -215,7 +215,7 @@ Most of the inference optimization techniques are based on optimizing the KV cac
 
 ### 3. Decode:
 
-Decoding is the process of creating the output tokens. During this, every single output token is appended to the earlier prefill sequence. Decode is completed either when the context limit is hit, or when an end-of-sequence token (denoted by `<eos>`) is encountered.
+Decoding is the process of creating the output tokens. Each output token is appended to the sequence built during prefill. Decode ends when the context limit is hit or when an end-of-sequence token (denoted by `<eos>`) is generated.
 
 <img src="/blogs/images/stage-3-decode.png" alt="Decode generates one token per step until the end-of-sequence token" width="408">
 
