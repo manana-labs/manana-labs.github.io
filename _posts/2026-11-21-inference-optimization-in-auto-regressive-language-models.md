@@ -16,9 +16,13 @@ The GPU that we use to serve our model needs to host both the model weights and 
 
 During auto-regressive generation, each new token needs the keys and values of all previous tokens. Instead of re-computing them at every step, the serving engine stores them in the KV cache. With increasing sequence length, the amount of GPU memory required increases. All concurrent requests need to store K, V and hence use the same GPU memory.
 
-> **Note:** Why do we cache only K and V, and not Q?
->
-> A token's query is used only once, at the step when that token is being processed, to compute its own attention output. Later tokens never need earlier queries. They do need the keys and values of earlier tokens, at every step. So, only K and V are worth caching.
+<div class="tip" markdown="1">
+<p class="tip-title">Why?</p>
+
+**Why do we cache only K and V, and not Q?**
+
+A token's query is used only once, at the step when that token is being processed, to compute its own attention output. Later tokens never need earlier queries. They do need the keys and values of earlier tokens, at every step. So, only K and V are worth caching.
+</div>
 
 **How GPU memory gets consumed:**
 
