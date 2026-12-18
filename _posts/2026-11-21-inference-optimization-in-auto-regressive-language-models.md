@@ -13,7 +13,7 @@ A model with more parameters is generally more intelligent, so we'd like to serv
 ## Memory Utilization
 The GPU that we use to serve our model needs to host both the model weights and KV cache. While model weights are fixed, KV cache varies as it's the working memory for the model. 
 
-During auto-regressive generation, each new token needs the keys and values of all previous tokens. Instead of re-computing them at every step, the serving engine stores them in the KV cache. With increasing sequence length, the amount of GPU memory required increases. All concurrent requests need to store K, V and hence use the same GPU memory. If you want a brief background on the terminology, see the [Appendix](#appendix).
+During auto-regressive generation, each new token needs the keys and values of all previous tokens. Instead of re-computing them at every step, the serving engine stores them in the KV cache. With increasing sequence length, the amount of GPU memory required increases. All concurrent requests need to store K, V and hence use the same GPU memory. If you want a brief background on the terminology, <span id="ref-appendix" class="ref">see the <a class="ref-link" href="#appendix">Appendix ↓</a></span>.
 
 <div class="tip" markdown="1">
 <p class="tip-title">Why?</p>
@@ -37,7 +37,7 @@ b: `overhead`: It's roughly fixed. It covers serving framework, CUDA buffers and
 
 c: `kv_cache`: It is a function of input_tokens, output_tokens and concurrent_requests. So, let's understand how KV cache grows.
 
-Assuming each token takes ~256 KB [*](#c-kv-cache-memory-estimation) of storage in the cache, the table below shows how cache grows with these inputs.
+Assuming each token takes ~256 KB of storage in the cache <span id="ref-kv-size" class="ref">(<a class="ref-link" href="#c-kv-cache-memory-estimation">see Appendix C ↓</a>)</span>, the table below shows how cache grows with these inputs.
 
 | Scenario        | Input tokens | Output tokens | Users | Total tokens | KV cache (total × 256 KB) |
 | --------------- | ------------ | ------------- | ----- | ------------ | -------------------------- |
@@ -170,6 +170,8 @@ Similarly, in practice, one technique is not enough. They're usually used in com
 
 ## Appendix
 
+<a class="back-link" href="#ref-appendix">↑ Back to where this is referenced</a>
+
 ## A. Fundamentals
 
 **Training**:
@@ -226,6 +228,8 @@ This is the conversion of the generated sequence of numbers into human-readable 
 
 
 ## C. KV Cache Memory Estimation
+
+<a class="back-link" href="#ref-kv-size">↑ Back to where this is referenced</a>
 
 We've used an approximation of ~256 KB based on the following formula.
 

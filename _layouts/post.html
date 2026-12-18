@@ -132,6 +132,30 @@
     .post-body .tip p { margin: 0.4rem 0; }
     .post-body .tip > :last-child { margin-bottom: 0; }
 
+    /* In-text references to the appendix, and links back */
+    .post-body .ref-link {
+      display: inline-block;
+      padding: 0.05rem 0.55rem;
+      font-size: 0.85em;
+      font-weight: 600;
+      color: #162a31;
+      background: #e8eff1;
+      border: 1px solid #c3d3d8;
+      border-radius: 999px;
+      text-decoration: none;
+    }
+    .post-body .ref-link:hover { background: #162a31; color: #fff; }
+    .post-body .back-link {
+      display: inline-block;
+      margin-bottom: 0.5rem;
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: #162a31;
+      text-decoration: none;
+      border-bottom: 1px dotted #162a31;
+    }
+    .post-body .ref:target { background: #fff3c4; border-radius: 4px; }
+
     /* Code block layout */
     .highlight { border-radius: 8px; padding: 1rem; overflow-x: auto; margin-bottom: 1rem; }
     .highlight pre { margin: 0; }
