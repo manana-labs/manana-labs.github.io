@@ -1,7 +1,7 @@
 ---
 title: "Inference Optimization in Auto-Regressive Language Models"
 date: 2026-11-21
-author: Balaram
+author: Balaram, Shashank
 ---
 In this blog, we'll try to recreate ChatGPT while hosting an open-source model on our server. We need a GPU to serve this model.
 
