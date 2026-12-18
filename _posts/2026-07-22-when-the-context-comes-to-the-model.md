@@ -1,5 +1,5 @@
 ---
-title: "Four Design Decisions in Agentic Retrieval (Part 4): When the context comes to the model. "
+title: "Four Design Decisions in Agentic Retrieval (Part 4): When the context comes to the model"
 date: 2026-07-22
 author: Balaram, Shashank
 description: "Part 4 of the agentic retrieval series: when the agent sees its context, including eager fetching as in classic RAG and its alternatives."
