@@ -1,3 +1,5 @@
+---
+---
 # Manana Labs
 
 > Manana Labs is a boutique AI consulting group for teams that build. Founded by Shashank Srikant (Ph.D., MIT), who has over fifteen years of experience building AI-driven products used by Global 500 companies. Contact: hello@mananalabs.ai
@@ -16,5 +18,9 @@ Teams in the trenches building products who need more engineering capacity, and 
 ## Links
 
 - [Home](https://mananalabs.ai/)
-- [Blog](https://mananalabs.ai/blogs/): technical writing on AI engineering, including inference optimization
+- [Blog](https://mananalabs.ai/blogs/): technical writing on AI engineering
 - [Founder](https://shashank-srikant.github.io/)
+
+## Blog posts
+{% for post in site.posts %}
+- [{{ post.title | strip }}]({{ post.url | absolute_url }}): {{ post.description }}{% endfor %}
