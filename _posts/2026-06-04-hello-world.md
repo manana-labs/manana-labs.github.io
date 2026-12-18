@@ -1,7 +1,8 @@
 ---
 title: "Hello, World"
 date: 2026-06-04
-author: Shashank Srikant
+author: Shashank
+description: "The first post from Manana Labs: what we'll write about, including AI, engineering and the work we do."
 ---
 
 ## Welcome to the Manana Labs blog

@@ -2,6 +2,7 @@
 title: "Four Design Decisions in Agentic Retrieval: Part 1 Introduction"
 date: 2026-07-19
 author: Balaram, Shashank
+description: "Part 1 of a four-part series on agentic retrieval: why retriever-side decisions matter as much as chunk size and embedding quality."
 ---
 A previous post discussed tool types [Link](https://mananalabs.ai/blogs/three-ways-agents-use-tools-and-when-to-pick-each/), which explains how we can bucket tool  usage into different types based on how they're wired to the agent. It didn't discuss how information from those tools reach the context window of the model. 
 

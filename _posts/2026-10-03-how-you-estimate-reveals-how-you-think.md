@@ -2,6 +2,7 @@
 title: "How You Estimate Reveals How You Think"
 date: 2026-10-03
 author: Balaram
+description: "Estimation questions have no single right answer, which is why they reveal how someone thinks. Decomposition, first principles, key assumptions and sanity checks."
 ---
 
 Estimation problems don't have a single right answer. And this inherent property is why they reveal the way someone thinks.

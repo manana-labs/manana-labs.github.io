@@ -1,7 +1,8 @@
 ---
 title: "A Note on the Use of LLMs for Exploratory Tasks"
 date: 2026-09-20
-author: Shashank Srikant
+author: Shashank
+description: "The bottleneck in software has always been specifying what code should do. A note on using LLMs for exploratory analysis, for engineers early in their careers."
 ---
 
 (This note was presented to my team in an internal talk. It refers to a working example from an internal project the team was involved in.)

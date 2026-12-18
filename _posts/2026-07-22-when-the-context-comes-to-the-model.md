@@ -2,6 +2,7 @@
 title: "Four Design Decisions in Agentic Retrieval (Part 4): When the context comes to the model. "
 date: 2026-07-22
 author: Balaram, Shashank
+description: "Part 4 of the agentic retrieval series: when the agent sees its context, including eager fetching as in classic RAG and its alternatives."
 ---
 [Previous post]({{ '/blogs/how-much-context-comes-back/' | relative_url }}) discussed about the amount of context that agent sees. In this, we'll discuss decisions related to when that context is seen by the agent. 
 

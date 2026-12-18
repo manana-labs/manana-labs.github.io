@@ -2,6 +2,7 @@
 title: "Four Design Decisions in Agentic Retrieval (Part 3): How much context comes back"
 date: 2026-07-21
 author: Balaram, Shashank
+description: "Part 3 of the agentic retrieval series: how much retrieved content to give the agent, and why selective context cuts cost and latency."
 ---
 Our [previous post]({{ '/blogs/what-order-questions-are-asked/' | relative_url }}) on this four part series discussed about, how order of questions asked during information retrieval matter. In this part we'll discuss the ways to control how much context goes to the agent and why it matters. 
 

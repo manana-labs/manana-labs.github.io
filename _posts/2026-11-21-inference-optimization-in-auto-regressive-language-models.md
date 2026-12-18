@@ -2,6 +2,7 @@
 title: "Inference Optimization in Auto-Regressive Language Models"
 date: 2026-11-21
 author: Balaram, Shashank
+description: "How to serve a 27B model on a single 24 GB GPU: quantization, prefix caching, multi-token prediction, speculative decoding and continuous batching with vLLM."
 ---
 In this blog, we'll try to recreate ChatGPT by hosting an open-source model on our own server. We need a GPU to serve this model.
 

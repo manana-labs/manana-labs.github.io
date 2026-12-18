@@ -2,6 +2,7 @@
 title: "Four Design Decisions in Agentic Retrieval (Part 2): In what order the questions are asked"
 date: 2026-07-20
 author: Balaram, Shashank
+description: "Part 2 of the agentic retrieval series: the order in which retrieval questions are asked, from fixed DAGs to model-driven sequences."
 ---
 The previous [Post]({{ '/blogs/four-design-decisions-in-agentic-retrieval/' | relative_url }}), discussed about how we can control what gets asked to the agent. In this we'll discuss the 
 

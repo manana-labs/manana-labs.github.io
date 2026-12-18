@@ -2,6 +2,7 @@
 title: "Three Ways Agents Use Tools and When to Pick Each"
 date: 2026-06-05
 author: Balaram, Shashank
+description: "Agents act on the world through tools. Three ways agents use tools, how they differ, and when to pick each."
 ---
 
 Agents are powerful because of their ability to make autonomous decisions. And that power comes from their ability to interact with the environment. The way they interact with that environment varies, and the tools they use fall into a few distinct categories. In this post I'll walk you through three of them and why that distinction is important.
