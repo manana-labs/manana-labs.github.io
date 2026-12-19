@@ -253,3 +253,8 @@ The factor of 2 accounts for both Keys and Values.
 This is model-dependent. The 256 KB/token figure used in this article is an illustrative estimate, not a universal constant.
 
 Reference: [PagedAttention (Kwon et al., 2023)](https://arxiv.org/abs/2309.06180).
+
+
+## References: 
+1. [Inference Engineering (Baseten)](https://www.baseten.co/inference-engineering/)
+2. [inference-optimisation-skill (sybil-solutions, GitHub)](https://github.com/sybil-solutions/inference-optimisation-skill)
